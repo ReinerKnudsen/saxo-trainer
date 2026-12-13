@@ -2,6 +2,7 @@
 // Reine Funktionen ohne Browser-Zugriff – leicht zu verstehen und zu testen.
 //
 // Beispiel: G4 wurde 10-mal gezeigt, 9-mal getroffen → Quote 0,9 → "gut" (gelb).
+// Ø-Zeit zählt nur Treffer: Treffer mit 1800, 2200, 2600 ms → 2200 ms; Fehlversuche bleiben außen vor.
 
 import type { WrittenNote } from '$lib/music/notes';
 import type { Attempt } from './results-store';
@@ -47,6 +48,8 @@ export type NoteStats = {
   /** Trefferquote 0–1, `null` wenn die Note noch nie dran war. */
   rate: number | null;
   mastery: Mastery;
+  /** Mittlere Reaktionszeit der Treffer in ms, `null` wenn kein Treffer eine Zeit hat. */
+  avgReactionMs: number | null;
 };
 
 /** Zählt für jede Übungsnote, wie oft sie dran war und wie oft sie getroffen wurde. */
@@ -55,6 +58,10 @@ export function statsPerNote(notes: WrittenNote[], attempts: Attempt[]): NoteSta
     const forNote = attempts.filter((a) => a.midi === note.midi);
     const hits = forNote.filter((a) => a.hit).length;
     const rate = forNote.length ? hits / forNote.length : null;
-    return { note, played: forNote.length, hits, rate, mastery: masteryFor(rate) };
+    const times = forNote
+      .filter((a) => a.hit && typeof a.reactionMs === 'number')
+      .map((a) => a.reactionMs as number);
+    const avgReactionMs = times.length ? times.reduce((sum, t) => sum + t, 0) / times.length : null;
+    return { note, played: forNote.length, hits, rate, mastery: masteryFor(rate), avgReactionMs };
   });
 }
