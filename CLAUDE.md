@@ -13,7 +13,7 @@
 - `npm run build`: production build (Panda's `test` step)
 - `npm run check`: `svelte-check` (Panda's `lint` step)
 - `npm run video:trainer|video:melodie|video:stimmen`: Playwright scripts that record tutorial videos
-- There is no unit-test framework yet.
+- `npm test`: Vitest, runs all unit tests once (`vitest run`); `npm run test:watch`: watch mode
 
 ## Structure
 - `src/lib/audio`: `yin.ts` (pitch algorithm), `PitchDetector` in `pitch-detector.svelte.ts`, `melody-player.svelte.ts`
@@ -33,8 +33,9 @@
 - Persistence: IndexedDB for attempts (`results-store.ts`, promise-wrapped), `localStorage` for small UI settings.
 - UI text and code comments are in German. Each file starts with a header comment explaining the "why". Constants are `UPPER_SNAKE_CASE` with a JSDoc line.
 - Plain scoped `<style>` in each component. Global styles (dark theme, `.checkbox`) live only in `+layout.svelte`.
+- Tests live as `*.test.ts` next to the code and cover pure functions only (no runes classes, IndexedDB, Web Audio or components). Test text is German.
 - No external UI or notation libraries.
 - Never commit `.env`. `.env.example` documents the ElevenLabs keys, which only the videos use.
 
 ## Panda
-`.panda/config.yml`: install = `npm ci`, test = `npm run build`, lint = `npm run check`.
+`.panda/config.yml`: install = `npm ci`, test = `npm test && npm run build`, lint = `npm run check`.
