@@ -1,0 +1,9 @@
+node_modules/
+.svelte-kit/
+build/
+
+# Geheimnisse (ElevenLabs-Schlüssel) – nie einchecken. Vorlage: .env.example
+.env
+
+# Erzeugte Bedienungsvideos und zwischengespeicherte Sprachdateien
+videos/out/
