@@ -53,6 +53,10 @@
   const legend = Object.entries(MASTERY_INFO) as [Mastery, (typeof MASTERY_INFO)[Mastery]][];
 
   const percent = (rate: number | null) => (rate === null ? '–' : `${Math.round(rate * 100)} %`);
+  const seconds = (ms: number | null) =>
+    ms === null
+      ? '–'
+      : `${(ms / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
 </script>
 
 <svelte:head>
@@ -81,7 +85,7 @@
 
     <table>
       <thead>
-        <tr><th>Note</th><th>Gespielt</th><th>Richtig</th><th>Quote</th></tr>
+        <tr><th>Note</th><th>Gespielt</th><th>Richtig</th><th>Quote</th><th>Ø Zeit</th></tr>
       </thead>
       <tbody>
         {#each stats.perNote as s (s.note.midi)}
@@ -90,6 +94,7 @@
             <td>{s.played}</td>
             <td>{s.hits}</td>
             <td>{percent(s.rate)}</td>
+            <td>{seconds(s.avgReactionMs)}</td>
           </tr>
         {/each}
       </tbody>
