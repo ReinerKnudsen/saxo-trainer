@@ -10,7 +10,9 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "video:trainer": "node videos/trainer-runde.ts",
     "video:melodie": "node videos/melodie-spielen.ts",
-    "video:stimmen": "node videos/stimmen.ts"
+    "video:stimmen": "node videos/stimmen.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@sveltejs/adapter-auto": "^6.0.0",
@@ -21,6 +23,7 @@
     "svelte": "^5.0.0",
     "svelte-check": "^4.0.0",
     "typescript": "^5.0.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^3.2.7"
   }
 }
