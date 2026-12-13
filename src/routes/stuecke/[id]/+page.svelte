@@ -4,6 +4,7 @@
   Bausteine:
     PIECES (Melodien)  →  PieceSession (Regeln: richtig/falsch, weiter)  →  PieceStaff (Notenbild)
     PitchDetector (Mikrofon) liefert die Töne, MelodyPlayer spielt vor.
+    VoiceControl (optional) hört während einer Runde auf "Stopp" und "Nochmal".
   Gespeichert wird nur, welche Melodien schon fehlerfrei gespielt wurden (Häkchen).
   In die Noten-Statistik zählen Melodien nicht.
 -->
@@ -11,6 +12,7 @@
   import { onMount } from 'svelte';
   import { PitchDetector } from '$lib/audio/pitch-detector.svelte';
   import { DEFAULT_BPM, MelodyPlayer } from '$lib/audio/melody-player.svelte';
+  import { VoiceControl } from '$lib/audio/voice-control.svelte';
 
   import { PieceSession } from '$lib/pieces/piece-session.svelte';
   import PieceStaff from '$lib/components/PieceStaff.svelte';
@@ -26,6 +28,14 @@
   const player = new MelodyPlayer();
   detector.onReading = (reading, time) => session.handleReading(reading, time);
 
+  const voice = new VoiceControl();
+  const voiceSupported = VoiceControl.isSupported;
+  voice.onCommand = (command) => {
+    if (session.phase !== 'listening') return;
+    if (command === 'stop') void stopListening();
+    else session.start(); // Runde von vorn, Mikrofon bleibt an
+  };
+
   let { data } = $props();
   const piece = $derived(data.piece);
   // Neue Melodie (auch beim Wechsel über die Adresse) → Runde zurücksetzen.
@@ -38,6 +48,7 @@
     player.stop();
     session.stop();
     void detector.stop();
+    voice.stop();
   });
 
   async function startListening() {
@@ -80,6 +91,15 @@
   const SHOW_MISTAKES_KEY = 'showPieceMistakes';
   let showMistakes = $state(localStorage.getItem(SHOW_MISTAKES_KEY) !== 'false');
   $effect(() => localStorage.setItem(SHOW_MISTAKES_KEY, String(showMistakes)));
+
+  // Option "Sprachsteuerung" (standardmäßig aus): hört nur, solange eine Runde läuft.
+  const VOICE_CONTROL_KEY = 'pieceVoiceControl';
+  let voiceControl = $state(voiceSupported && localStorage.getItem(VOICE_CONTROL_KEY) === 'true');
+  $effect(() => localStorage.setItem(VOICE_CONTROL_KEY, String(voiceControl)));
+  $effect(() => {
+    if (voiceControl && session.phase === 'listening') voice.start();
+    else voice.stop();
+  });
 
   const beatsPerLine = $derived(piece.beatsPerBar * barsPerLine);
 
@@ -172,6 +192,20 @@
     Fehler anzeigen (falsch gespielte Note rot im Notensystem)
   </label>
 
+  <label class="option" class:disabled={!voiceSupported}>
+    <input type="checkbox" class="checkbox" bind:checked={voiceControl} disabled={!voiceSupported} />
+    <span>
+      Sprachsteuerung („Stopp“, „Nochmal“ während einer Runde)
+      <small>
+        {#if voiceSupported}
+          Sprachbefehle werden vom Browser-Hersteller (auf dem iPad: Apple) ausgewertet.
+        {:else}
+          Auf diesem Browser nicht verfügbar: Die Spracherkennung läuft hier nicht auf dem Gerät.
+        {/if}
+      </small>
+    </span>
+  </label>
+
   <div class="actions">
     <button class="secondary" onclick={togglePlayback} disabled={session.phase === 'listening'}>
       {player.isPlaying ? 'Vorspielen stoppen' : '▶ Vorspielen'}
@@ -189,11 +223,15 @@
     <p class="error" role="alert">{detector.errorMessage}</p>
   {/if}
 
+  {#if voice.errorMessage}
+    <p class="error" role="alert">{voice.errorMessage}</p>
+  {/if}
+
   <p class="hint">
     Du bestimmst das Tempo: Jeder Ton, den du spielst, zählt sofort für die aktuelle Note – richtig oder
     falsch – und dann ist die nächste dran. Denselben Ton zweimal hintereinander spielst du mit kurzem
     Absetzen. Notenwerte (Halbe, Ganze) werden angezeigt und vorgespielt, aber nicht bewertet. Vorgespielt wird so, wie es auf dem Tenorsax klingt. Fehlerfrei gespielte Melodien bekommen
-    ein Häkchen. In die Noten-Statistik zählen Melodien nicht.
+    ein Häkchen. In die Noten-Statistik zählen Melodien nicht. Mit eingeschalteter Sprachsteuerung beendet „Stopp“ die laufende Runde und „Nochmal“ beginnt sie von vorn.
   </p>
 </main>
 
@@ -214,6 +252,8 @@
   .tempo input { flex: 1; accent-color: #8fb6f4; }
   .tempo strong { min-width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
   .option { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #c3d0e2; font-size: 14px; cursor: pointer; }
+  .option small { display: block; color: #8fa2bc; font-size: 12px; margin-top: 2px; }
+  .option.disabled { opacity: .6; cursor: default; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
   .actions button { appearance: none; border: 0; border-radius: 13px; padding: 16px 18px; color: #081522; font-size: 16px; font-weight: 700; cursor: pointer; }
   .secondary { background: #8fb6f4; }
