@@ -4,7 +4,11 @@
 -->
 <script lang="ts">
   import { page } from '$app/state';
+  import { requestPersistentStorage } from '$lib/trainer/storage-protection';
   let { children } = $props();
+
+  // Einmal beim Start um dauerhaften Speicher bitten (ohne await, Fehler werden verschluckt).
+  requestPersistentStorage();
 </script>
 
 <nav>

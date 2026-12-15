@@ -6,6 +6,12 @@
   import MasteryStaff from '$lib/components/MasteryStaff.svelte';
   import { PRACTICE_NOTES } from '$lib/trainer/session.svelte';
   import { exportAttemptsJson, importAttemptsJson, loadAttempts } from '$lib/trainer/results-store';
+  import {
+    isBackupDue,
+    isStoragePersisted,
+    loadLastBackupAt,
+    saveLastBackupAt
+  } from '$lib/trainer/storage-protection';
   import { MASTERY_INFO, statsPerNote, type Mastery } from '$lib/trainer/statistics';
 
   // Ein Promise direkt im Template auflösen ({#await} unten) – Svelte zeigt solange
@@ -20,6 +26,10 @@
     }));
   }
 
+  let persistedPromise = isStoragePersisted();
+  let lastBackupAt = $state(loadLastBackupAt());
+  const backupDue = $derived(isBackupDue(lastBackupAt, Date.now()));
+
   /** Rückmeldung unter den Buttons, z. B. "12 Versuche importiert." */
   let backupMessage = $state('');
 
@@ -32,6 +42,9 @@
     link.download = `saxophon-trainer-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
+    const now = Date.now();
+    saveLastBackupAt(now);
+    lastBackupAt = now;
     backupMessage = 'Sicherung heruntergeladen.';
   }
 
@@ -105,6 +118,20 @@
 
   <section class="backup">
     <h2>Sicherung</h2>
+    {#await persistedPromise then persisted}
+      {#if persisted}
+        <p class="status ok">Deine Daten sind dauerhaft gespeichert.</p>
+      {:else}
+        <p class="status warn">Safari kann deine Daten löschen, wenn du die App etwa 7 Tage nicht öffnest. Leg die App auf den Home-Bildschirm und mach regelmäßig eine Sicherung.</p>
+        <p class="muted">Teilen → Zum Home-Bildschirm. Die Home-Bildschirm-App hat einen eigenen Speicher: Vorher hier sichern, dann dort ‚JSON einlesen‘.</p>
+      {/if}
+    {/await}
+    {#if backupDue}
+      <div class="reminder" role="status">
+        <span>Du hast länger nicht gesichert.</span>
+        <button onclick={exportBackup}>Jetzt sichern</button>
+      </div>
+    {/if}
     <div class="backup-buttons">
       <button onclick={exportBackup}>Als JSON sichern</button>
       <!-- Ein <label> um ein verstecktes Datei-Feld sieht aus wie ein Button und öffnet die Dateiauswahl. -->
@@ -135,5 +162,10 @@
   h2 { font-size: 16px; margin: 0 0 10px; }
   .backup-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   button, .button { appearance: none; border: 0; border-radius: 13px; padding: 14px; background: #8fb6f4; color: #081522; font-size: 15px; font-weight: 700; text-align: center; cursor: pointer; }
+  .status { font-size: 14px; margin: 0 0 8px; }
+  .status.ok { color: #77e0b3; }
+  .status.warn { color: #f5d27a; }
+  .reminder { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 14px; border: 1px solid #f5d27a; border-radius: 13px; font-size: 14px; }
+  .reminder button { padding: 10px 14px; flex: none; }
   th:not(:first-child), td:not(:first-child) { text-align: right; }
 </style>
