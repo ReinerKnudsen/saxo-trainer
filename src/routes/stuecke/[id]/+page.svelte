@@ -5,7 +5,8 @@
     PIECES (Melodien)  →  PieceSession (Regeln: richtig/falsch, weiter)  →  PieceStaff (Notenbild)
     PitchDetector (Mikrofon) liefert die Töne, MelodyPlayer spielt vor.
     VoiceControl (optional) hört während einer Runde auf "Stopp" und "Nochmal".
-  Gespeichert wird nur, welche Melodien schon fehlerfrei gespielt wurden (Häkchen).
+  Gespeichert wird jeder Durchgang Note für Note (Store `pieceRuns`, siehe results-store.ts), damit die App
+  später Problemstellen findet, und welche Melodien schon fehlerfrei gespielt wurden (Häkchen).
   In die Noten-Statistik zählen Melodien nicht.
 -->
 <script lang="ts">
@@ -14,6 +15,7 @@
   import { DEFAULT_BPM, MelodyPlayer } from '$lib/audio/melody-player.svelte';
   import { VoiceControl } from '$lib/audio/voice-control.svelte';
 
+  import { savePieceRun } from '$lib/trainer/results-store';
   import { PieceSession } from '$lib/pieces/piece-session.svelte';
   import PieceStaff from '$lib/components/PieceStaff.svelte';
   import { loadPerfectPieces, savePerfectPieces } from '$lib/pieces/perfect-pieces';
@@ -26,6 +28,7 @@
   const detector = new PitchDetector();
   const session = new PieceSession();
   const player = new MelodyPlayer();
+  session.onRunEnd = (run) => void savePieceRun(run).catch(console.error);
   detector.onReading = (reading, time) => session.handleReading(reading, time);
 
   const voice = new VoiceControl();
@@ -134,6 +137,9 @@
 
 </script>
 
+<!-- Tab schließen oder neu laden: Durchgang noch melden (Best Effort, Speichern beim Entladen ist nicht garantiert). -->
+<svelte:window onpagehide={() => session.stop()} />
+
 <svelte:head>
   <title>{piece.title} · Saxophone Trainer</title>
 </svelte:head>
@@ -231,7 +237,7 @@
     Du bestimmst das Tempo: Jeder Ton, den du spielst, zählt sofort für die aktuelle Note – richtig oder
     falsch – und dann ist die nächste dran. Denselben Ton zweimal hintereinander spielst du mit kurzem
     Absetzen. Notenwerte (Halbe, Ganze) werden angezeigt und vorgespielt, aber nicht bewertet. Vorgespielt wird so, wie es auf dem Tenorsax klingt. Fehlerfrei gespielte Melodien bekommen
-    ein Häkchen. In die Noten-Statistik zählen Melodien nicht. Mit eingeschalteter Sprachsteuerung beendet „Stopp“ die laufende Runde und „Nochmal“ beginnt sie von vorn.
+    ein Häkchen. Jeder Durchgang wird auf diesem Gerät gespeichert, damit die App später deine Problemstellen findet. In die Noten-Statistik zählen Melodien nicht. Mit eingeschalteter Sprachsteuerung beendet „Stopp“ die laufende Runde und „Nochmal“ beginnt sie von vorn.
   </p>
 </main>
 

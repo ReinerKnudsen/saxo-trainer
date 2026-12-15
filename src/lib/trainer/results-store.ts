@@ -6,12 +6,20 @@
 // IndexedDB ist eine kleine Datenbank im Browser: Wir hängen einfach einen Datensatz an.
 // Alles bleibt lokal auf dem Gerät, kein Server.
 //
+// Zwei Stores: `attempts` (Noten-Blitz, Grundlage der Statistik) und `pieceRuns` (Melodie-Durchgänge,
+// Note für Note). Getrennt, weil Melodien nicht in die Noten-Statistik zählen sollen.
+// Hinweis: Ist die App in einem zweiten Tab noch mit der alten Version offen, wartet das Upgrade.
+//
 // Die IndexedDB-API ist noch callback-basiert (onsuccess/onerror). Wir verpacken jeden
 // Zugriff in ein Promise, damit der Rest der App bequem mit `await` arbeiten kann.
 
+import type { PieceRun } from '$lib/pieces/piece-run';
+
 const DB_NAME = 'saxophone-trainer';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const ATTEMPTS = 'attempts';
+/** Store für Melodie-Durchgänge (neu in Version 2). */
+const PIECE_RUNS = 'pieceRuns';
 
 /** Ein einzelner Versuch: Note gezeigt → getroffen oder nicht. */
 export type Attempt = {
@@ -31,7 +39,10 @@ function openDb(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     // Läuft nur beim ersten Öffnen (oder wenn DB_VERSION steigt): Tabellen anlegen.
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(ATTEMPTS, { autoIncrement: true });
+      // Nur anlegen, was fehlt: Bei einer bestehenden Version-1-Datenbank bleibt `attempts` unberührt.
+      const db = request.result;
+      if (!db.objectStoreNames.contains(ATTEMPTS)) db.createObjectStore(ATTEMPTS, { autoIncrement: true });
+      if (!db.objectStoreNames.contains(PIECE_RUNS)) db.createObjectStore(PIECE_RUNS, { autoIncrement: true });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -44,6 +55,16 @@ export async function saveAttempt(attempt: Attempt): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(ATTEMPTS, 'readwrite');
     tx.objectStore(ATTEMPTS).add(attempt);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function savePieceRun(run: PieceRun): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PIECE_RUNS, 'readwrite');
+    tx.objectStore(PIECE_RUNS).add(run);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
