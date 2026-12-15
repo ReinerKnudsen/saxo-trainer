@@ -388,7 +388,7 @@ Akzeptanzkriterien:
 - Die App hört zu und wartet: Sie geht Note für Note weiter, sobald ich einen Ton spiele (kein Tempo in Stufe 1).
 - Jede Note wird nach dem Spielen markiert: grün = richtig, rot = falsch (optional mit dem tatsächlich gespielten Ton, wie im Trainer).
 - Am Ende sehe ich eine Zusammenfassung: x von y Noten richtig, welche Noten danebenlagen.
-- Die Ergebnisse der Stücke werden **nicht gespeichert** und verändern die Noten-Statistik nicht (erstmal; Stücke sind zum Musizieren nach dem Noten-Training da).
+- Jeder Durchgang eines Stücks wird Note für Note lokal gespeichert (Store `pieceRuns`), verändert aber die Noten-Statistik nicht. (Geändert am 2026-12-13; vorher: Ergebnisse gar nicht speichern. Grund: Problemstellen später erkennen.)
 
 **User Story B1a – Melodie vorspielen**
 Als Saxophonist, dem das Hören einer Melodie beim Lesen hilft, möchte ich mir ein Stück vorspielen lassen, bevor ich es selbst spiele.
@@ -451,7 +451,7 @@ Beispiel: Ein Stück besteht aus G, A, H, C mit 98 %, 92 %, 85 %, 97 % → „Si
 2. **PDF-Ordner:** zurückgestellt.
 3. **Spielbarkeit:** zwei Listen. „Sicher“: alle Töne > 80 % Trefferquote. „Herausforderung“: höchstens zwei Töne unter 80 %, keiner unter 20 %. Stücke mit mehr schwachen Tönen erscheinen in keiner Liste.
 4. **Stufe 1:** Die App wartet auf jede Note, kein Tempo.
-5. **Statistik:** Ergebnisse aus Stücken werden erstmal gar nicht gespeichert und zählen nicht in die Statistik. Idee dahinter: nach 10 Minuten Einzelnoten etwas Melodie spielen.
+5. **Statistik:** Ergebnisse aus Stücken zählen nicht in die Statistik. Geändert am 2026-12-13: Jeder Durchgang wird aber Note für Note getrennt davon gespeichert (Store `pieceRuns`), damit später Problemstellen erkannt werden können. Idee dahinter: nach 10 Minuten Einzelnoten etwas Melodie spielen.
 6. **Zielgerät:** iPad mit Safari.
 7. **Tonumfang:** C4 bis C6 (notiert), wie im Noten-Blitz.
 8. **Neu:** Stücke können vorgespielt werden (B1a).
@@ -486,5 +486,5 @@ Eigene Melodien überarbeitet: je 8 Takte, Takt 1–4 „Frage“ (Motiv, Variat
 ## Noch offen
 
 - **Oktavwechsel:** Wechsel zwischen den Oktaven (z. B. Oktavklappe, C5 ↔ D5) sind schwieriger als die Einzeltöne vermuten lassen. Sollen große Sprünge oder Oktavklappen-Wechsel die Einstufung eines Stücks beeinflussen? (Reiner denkt noch darüber nach.)
-- **Stück-Ergebnisse später doch speichern?** Z. B. bester Durchgang oder häufige Fehlerstellen pro Stück.
+- ~~**Stück-Ergebnisse später doch speichern?**~~ Entschieden am 2026-12-13: Durchgänge werden Note für Note in `pieceRuns` gespeichert, getrennt von der Noten-Statistik. Auswertung (z. B. häufige Fehlerstellen) folgt in späteren Issues.
 - **Wiederholte Töne** (G G G) sind in Phase 1 bewusst nicht enthalten: Die Erkennung kann einen neu angestoßenen Ton noch nicht sicher vom gehaltenen unterscheiden.

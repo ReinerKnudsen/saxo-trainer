@@ -11,12 +11,15 @@
 // Beispiel: Melodie G4 A4 H4. Du spielst G4 (grün), dann C5 statt A4 (rot, gehört: C5),
 // dann H4 (grün). Ergebnis: 2 von 3.
 //
-// Die Ergebnisse werden bewusst NICHT gespeichert (Entscheidung 2026-12-09):
-// Stücke sind zum Musizieren da und zählen nicht in die Noten-Statistik.
+// Gespeichert wird jeder Durchgang (Entscheidung 2026-12-13, vorher: gar nicht): Am Ende oder
+// beim Abbrechen meldet `onRunEnd` den Durchgang Note für Note, damit die App später Problemstellen
+// findet. Die Noten-Statistik bleibt unberührt – Durchgänge liegen getrennt in `pieceRuns`.
+// Ein Durchgang ohne gewertete Note wird nicht gemeldet, und jeder höchstens einmal.
 
 import type { Reading } from '$lib/audio/pitch-detector.svelte';
 import { writtenNoteFromMidi, type WrittenNote } from '$lib/music/notes';
 import type { Piece } from './pieces';
+import { buildPieceRun, type PieceRun } from './piece-run';
 
 /** So lange muss ein Ton stabil klingen, bis er gewertet wird (Annahme, beim Üben nachjustieren). */
 const TONE_MS = 150;
@@ -32,7 +35,16 @@ export class PieceSession {
   /** Bei Fehlern: welcher Ton stattdessen gehört wurde. */
   heard = $state<(WrittenNote | null)[]>([]);
 
+  /** Wird einmal pro Durchgang aufgerufen, wenn er endet (fertig oder abgebrochen) und Noten gewertet wurden. */
+  onRunEnd?: (run: PieceRun) => void;
+
   #notes: WrittenNote[] = [];
+  #pieceId = '';
+  #startedAt = 0;
+  /** Läuft ein Durchgang, der noch nicht gemeldet wurde? Verhindert doppelte Datensätze. */
+  #runOpen = false;
+  /** Gehörter Ton je Note, auch bei Treffern (für die Speicherung, nicht für die Anzeige). */
+  heardMidi: (number | null)[] = [];
   /** Ton, der gerade am Stück klingt, und seit wann. */
   #holdMidi: number | null = null;
   #holdStart = 0;
@@ -55,18 +67,39 @@ export class PieceSession {
 
   /** Stück auswählen: alles zurücksetzen, noch nicht zuhören. */
   load(piece: Piece) {
+    this.#endRun();
     this.#notes = piece.notes;
+    this.#pieceId = piece.id;
     this.phase = 'idle';
     this.#reset();
   }
 
   start() {
+    this.#endRun(); // "Nochmal" mitten in der Runde
     this.#reset();
+    this.#startedAt = Date.now();
+    this.#runOpen = true;
     this.phase = 'listening';
   }
 
   stop() {
+    this.#endRun();
     this.phase = 'idle';
+  }
+
+  /** Meldet den laufenden Durchgang (höchstens einmal) an `onRunEnd`. */
+  #endRun() {
+    if (!this.#runOpen) return;
+    this.#runOpen = false;
+    const run = buildPieceRun({
+      pieceId: this.#pieceId,
+      expectedMidi: this.#notes.map((n) => n.midi),
+      statuses: this.statuses,
+      heardMidi: this.heardMidi,
+      startedAt: this.#startedAt,
+      endedAt: Date.now()
+    });
+    if (run) this.onRunEnd?.(run);
   }
 
   /** Vom PitchDetector bei jeder Messung aufgerufen (~11×/s). */
@@ -93,16 +126,21 @@ export class PieceSession {
   #finishNote(hit: boolean, midi: number) {
     this.statuses[this.index] = hit ? 'hit' : 'miss';
     this.heard[this.index] = hit ? null : writtenNoteFromMidi(midi);
+    this.heardMidi[this.index] = midi;
     this.#blockedMidi = midi;
     this.#holdMidi = null;
     this.index++;
-    if (this.index >= this.#notes.length) this.phase = 'done';
+    if (this.index >= this.#notes.length) {
+      this.phase = 'done';
+      this.#endRun();
+    }
   }
 
   #reset() {
     this.index = 0;
     this.statuses = this.#notes.map(() => 'pending');
     this.heard = this.#notes.map(() => null);
+    this.heardMidi = this.#notes.map(() => null);
     this.#holdMidi = null;
     this.#blockedMidi = null;
   }
